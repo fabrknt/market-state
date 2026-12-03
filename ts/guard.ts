@@ -99,8 +99,10 @@ export function parseNasdaqFeed(xml: string): NasdaqFeed {
   const halts = items.map((it) => {
     const str = (k: string) => String(it[`ndaq:${k}`] ?? "").trim();
     const symbol = str("IssueSymbol");
-    // a halt we cannot attribute could be any listed stock: reject the whole feed (fail closed)
-    if (!/^[A-Z0-9][A-Z0-9.\-]{0,13}$/.test(symbol)) throw new Error(`halts feed row has unusable symbol "${symbol}"`);
+    // a halt we cannot attribute could be any listed stock: reject the whole feed (fail closed). The feed
+    // writes other share classes with Nasdaq's suffix marks (KCA= units, GPMT$A a preferred, BBAI.W
+    // warrants; seen 2026-12-03): such a row names one security, matched exactly, so it is kept
+    if (!/^[A-Z0-9][A-Z0-9.\-=+^#*$]{0,13}$/.test(symbol)) throw new Error(`halts feed row has unusable symbol "${symbol}"`);
     // decided before parsing times, so a malformed market-wide row still stops everything
     const marketWide = MARKET_WIDE.test(str("ReasonCode"));
     try {

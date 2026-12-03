@@ -26,7 +26,7 @@ usable symbol, and a missing publication date. A row whose times cannot be read 
 Solidity (Foundry):
 
 ```sh
-forge install fabrknt/market-state@v0.4.1
+forge install fabrknt/market-state@v0.4.2
 ```
 
 ```solidity
@@ -39,10 +39,10 @@ MarketStateCheck.requireOpen(registry, token, 300); // reverts MarketHalted / Ma
 TypeScript (the guard):
 
 ```sh
-npm install github:fabrknt/market-state#v0.4.1
+npm install github:fabrknt/market-state#v0.4.2
 ```
 
-To upgrade, install the new tag by name again (`npm install github:fabrknt/market-state#v0.4.1`). Editing
+To upgrade, install the new tag by name again (`npm install github:fabrknt/market-state#v0.4.2`). Editing
 the tag in package.json and running a bare `npm install` can keep the old commit in package-lock.json and
 node_modules. Check `node_modules/@fabrknt/market-state/package.json` for the version you expect.
 
@@ -90,12 +90,17 @@ npm install && npm test   # feed parsing, halts, circuit breakers, bad prints, s
 - `v0.4.1`: `setState` emits `MarketStateChanged` only when the stored state changes. With
   `halted = false` and a non-zero reason, the reason is stored as `NONE` but was compared as sent, so every
   call emitted.
+- `v0.4.2`: a halts row whose symbol carries one of Nasdaq's share-class marks (`KCA=` units, `GPMT$A` a
+  preferred, `+` warrants, `^` rights, `#` when issued, `*` called) is read, and halts only that security (symbols
+  match exactly). Before, such a row was "unusable" and the whole feed was refused. Found while using it in
+  Summon: on 2026-12-03 the feed carried `KCA=` from 09:45 New York, the guard wrote nothing, and that day's
+  scheduled fill failed for want of a price.
 
 ## Used in
 
 - [Summon](https://github.com/psyto/summon-stocks): backer-funded rounds for tokenized stocks on Base
   Sepolia. Every auction start and fill calls `requireOpen` for the stock, and its tests cover a halted
-  stock, a quiet guard and a fill before the resumption time. Pins `v0.4.1`.
+  stock, a quiet guard and a fill before the resumption time. Pins `v0.4.2`.
 - The private project this was extracted from now depends on `v0.1.0` as well, instead of keeping its
   own copy.
 

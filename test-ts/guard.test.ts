@@ -55,7 +55,26 @@ describe("guard", () => {
     for (let i = 1; i < xml.length - 10; i += 500) expect(() => parseNasdaqHalts(xml.slice(0, i))).toThrow();
     expect(parseNasdaqHalts(xml)).toHaveLength(15);
     // a row with no symbol cannot be attributed, so the feed is rejected
+    expect(() => parseNasdaqHalts(xml.replace(/<ndaq:IssueSymbol>[^<]*<\/ndaq:IssueSymbol>/, "<ndaq:IssueSymbol>K CA</ndaq:IssueSymbol>"))).toThrow(/unusable symbol/);
     expect(() => parseNasdaqHalts(xml.replace(/<ndaq:IssueSymbol>[^<]*<\/ndaq:IssueSymbol>/, "<ndaq:IssueSymbol/>"))).toThrow(/unusable symbol/);
+  });
+
+  it("other share classes in Nasdaq's suffix marks are read, and halt only that security (feed of 2026-12-03)", () => {
+    // the 2026-12-03 feed carried KCA= (units), GPMT$A (a preferred) and BBAI.W (warrants); KCA= once made
+    // the guard refuse the whole feed, so no price was written for any stock
+    for (const sym of ["KCA=", "GPMT$A", "BBAI.W", "ABC+", "ABC^", "ABC#", "ABC*", "BRK.B", "PSA-P"]) {
+      const parsed = parseNasdaqHalts(xml.replace(/<ndaq:IssueSymbol>UFG<\/ndaq:IssueSymbol>/, `<ndaq:IssueSymbol>${sym}</ndaq:IssueSymbol>`));
+      const row = parsed.find((h) => h.symbol === sym)!;
+      expect(row.reasonCode).toBe("T1");
+      // matched exactly: the common stock is not halted by its units' row
+      const base = sym.replace(/[^A-Z0-9].*$/, "");
+      expect(evaluateMarket(policy, { symbol: sym, now: row.haltAt + 60, halts: parsed, ...OK_PX }).reason).toBe(MARKET_REASON.PRIMARY_HALT);
+      expect(evaluateMarket(policy, { symbol: base, now: row.haltAt + 60, halts: parsed, ...OK_PX }).halted).toBe(parsed.some((h) => h.symbol === base));
+    }
+    // marks outside Nasdaq's set, spaces, lower case and markup are still refused
+    for (const sym of ["KCA/", "kca", "K CA", "KCA&amp;", "=KCA", "ABCDEFGHIJKLMNO"]) {
+      expect(() => parseNasdaqHalts(xml.replace(/<ndaq:IssueSymbol>UFG<\/ndaq:IssueSymbol>/, `<ndaq:IssueSymbol>${sym}</ndaq:IssueSymbol>`))).toThrow(/unusable symbol/);
+    }
   });
 
   it("converts Eastern time across daylight saving", () => {
